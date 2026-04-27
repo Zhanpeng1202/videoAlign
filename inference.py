@@ -204,26 +204,56 @@ class VideoVLMRewardInference():
 
 
 if __name__ == "__main__":
-    load_from_pretrained = "/u/xiangl12/project/zhanpeng/code/VideoAlign/checkpoints/VideoReward"
-    device = "cuda:0"
-    dtype = torch.bfloat16
+    import argparse
+    from tqdm import tqdm
 
-    inferencer = VideoVLMRewardInference(load_from_pretrained, device=device, dtype=dtype)
+    parser = argparse.ArgumentParser(description="Score every video in a directory against its prompt from metadata.csv.")
+    parser.add_argument("--video_dir", default="/u/xiangl12/project/zhanpeng/data/GRPO/dl3dv-high-res/subset-for-debug/evaluation/videos")
+    parser.add_argument("--checkpoint", default="/u/xiangl12/project/zhanpeng/code/VideoAlign/checkpoints/VideoReward")
+    parser.add_argument("--batch_size", type=int, default=4)
+    parser.add_argument("--output_csv", default=None, help="Default: <video_dir>/rewards.csv")
+    args = parser.parse_args()
 
-    video_paths = [
-        "/u/xiangl12/project/zhanpeng/code/VideoAlign/datasets/train/videos/example_1_A.mp4",
-        "/u/xiangl12/project/zhanpeng/code/VideoAlign/datasets/train/videos/example_1_B.mp4",
-        "/u/xiangl12/project/zhanpeng/code/VideoAlign/datasets/train/videos/example_2_A.mp4",
-    ]
+    output_csv = args.output_csv or os.path.join(args.video_dir, "rewards.csv")
 
-    prompts = [
-        "The camera remains still, a girl with braided hair and wearing a pink dress approached the chair in the room and sat on it, the background is a cozy bedroom, warm indoor lighting.",
-        "The camera remains still, a girl with braided hair and wearing a pink dress approached the chair in the room and sat on it, the background is a cozy bedroom, warm indoor lighting.",
-        "The camera follows a young explorer through an abandoned urban building at night, exploring hidden corridors and forgotten spaces, with a mix of light and shadow creating a mysterious atmosphere.",
-    ]
+    inferencer = VideoVLMRewardInference(args.checkpoint, device="cuda:0", dtype=torch.bfloat16)
 
-    with torch.no_grad():
-        rewards = inferencer.reward(video_paths, prompts, use_norm=True)
-        print(rewards)
+    df = pd.read_csv(os.path.join(args.video_dir, "metadata.csv"))
+    for col in ["reward_VQ", "reward_MQ", "reward_TA", "reward_Overall"]:
+        df[col] = 0.0
+
+    batch_paths, batch_prompts, batch_idx = [], [], []
+    for idx, row in tqdm(df.iterrows(), total=len(df)):
+        batch_paths.append(os.path.join(args.video_dir, row["file_name"]))
+        batch_prompts.append(row["text"])
+        batch_idx.append(idx)
+
+        if len(batch_paths) == args.batch_size or idx == len(df) - 1:
+            with torch.no_grad():
+                rewards = inferencer.reward(batch_paths, batch_prompts)
+            for i, j in enumerate(batch_idx):
+                df.loc[j, "reward_VQ"] = rewards[i]["VQ"]
+                df.loc[j, "reward_MQ"] = rewards[i]["MQ"]
+                df.loc[j, "reward_TA"] = rewards[i]["TA"]
+                df.loc[j, "reward_Overall"] = rewards[i]["Overall"]
+            batch_paths, batch_prompts, batch_idx = [], [], []
+
+    df.to_csv(output_csv, index=False)
+
+    summary = {}
+    print()
+    print(f"{'dim':8s}  {'mean':>9s}  {'std':>8s}")
+    for dim in ["VQ", "MQ", "TA", "Overall"]:
+        vals = df[f"reward_{dim}"].to_numpy()
+        mean = float(vals.mean())
+        std = float(vals.std(ddof=1)) if len(vals) > 1 else 0.0
+        summary[dim] = {"mean": mean, "std": std, "n": int(len(vals))}
+        print(f"{dim:8s}  {mean:+9.4f}  {std:8.4f}")
+
+    summary_path = os.path.splitext(output_csv)[0] + "_summary.json"
+    with open(summary_path, "w") as f:
+        json.dump(summary, f, indent=2)
+    print(f"\nSaved per-video rewards -> {output_csv}")
+    print(f"Saved summary           -> {summary_path}")
 
 

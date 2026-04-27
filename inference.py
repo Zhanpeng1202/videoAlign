@@ -173,7 +173,7 @@ class VideoVLMRewardInference():
         batch = self._prepare_inputs(batch)
         return batch
 
-    def reward(self, video_paths, prompts, fps=None, num_frames=None, max_pixels=None, use_norm=True):
+    def reward(self, video_paths, prompts, fps=None, num_frames=None, max_pixels=None, use_norm=False):
         """
         Inputs:
             video_paths: List[str], B paths of the videos.
@@ -208,7 +208,7 @@ if __name__ == "__main__":
     from tqdm import tqdm
 
     parser = argparse.ArgumentParser(description="Score every video in a directory against its prompt from metadata.csv.")
-    parser.add_argument("--video_dir", default="/u/xiangl12/project/zhanpeng/data/GRPO/dl3dv-high-res/subset-for-debug/evaluation/videos")
+    parser.add_argument("--video_dir", default="/u/xiangl12/project/zhanpeng/data/GRPO/dl3dv-high-res/subset-for-debug/evaluation/60/videos")
     parser.add_argument("--checkpoint", default="/u/xiangl12/project/zhanpeng/code/VideoAlign/checkpoints/VideoReward")
     parser.add_argument("--batch_size", type=int, default=4)
     parser.add_argument("--output_csv", default=None, help="Default: <video_dir>/rewards.csv")

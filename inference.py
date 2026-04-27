@@ -204,16 +204,16 @@ class VideoVLMRewardInference():
 
 
 if __name__ == "__main__":
-    load_from_pretrained = "./checkpoints"
+    load_from_pretrained = "/u/xiangl12/project/zhanpeng/code/VideoAlign/checkpoints/VideoReward"
     device = "cuda:0"
     dtype = torch.bfloat16
 
     inferencer = VideoVLMRewardInference(load_from_pretrained, device=device, dtype=dtype)
 
     video_paths = [
-        "datasets/train/videos/example_1_A.mp4",
-        "datasets/train/videos/example_1_B.mp4",
-        "datasets/train/videos/example_2_A.mp4",
+        "/u/xiangl12/project/zhanpeng/code/VideoAlign/datasets/train/videos/example_1_A.mp4",
+        "/u/xiangl12/project/zhanpeng/code/VideoAlign/datasets/train/videos/example_1_B.mp4",
+        "/u/xiangl12/project/zhanpeng/code/VideoAlign/datasets/train/videos/example_2_A.mp4",
     ]
 
     prompts = [
